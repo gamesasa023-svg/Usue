@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apple Game</title>
+
+<style>
+:root{--red:#ff004c;--green:#1e7f3a}
+body{
+  margin:0;font-family:Arial;color:#fff;
+  background:radial-gradient(circle at top,#1b0033,#000);
+  text-align:center
+}
+#login,#adminPanel{
+  position:fixed;inset:0;background:#070a18;
+  display:flex;align-items:center;justify-content:center;
+  z-index:10
+}
+#adminPanel{display:none;z-index:20}
+.login-box{
+  width:320px;background:#0e132a;padding:20px;
+  border-radius:16px;box-shadow:0 0 25px var(--red)
+}
+input,button{
+  width:100%;padding:10px;margin:6px 0;
+  border-radius:10px;border:0
+}
+button{
+  background:var(--red);color:#fff;
+  font-size:15px;cursor:pointer
+}
+.status{margin-top:8px;color:#3cff7a;font-weight:bold}
+.progress-container{
+  width:100%;height:16px;background:#1a1f3c;
+  border-radius:10px;overflow:hidden;margin-top:10px;display:none
+}
+.progress-bar{
+  width:0%;height:100%;
+  background:var(--green);transition:.1s
+}
+header{
+  display:flex;justify-content:space-between;
+  padding:10px 14px;background:#080b1f;
+  border-bottom:2px solid var(--red)
+}
+.container{display:flex;justify-content:center;margin-top:14px}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:10px;align-items:center}
+.mult{
+  width:80px;padding:6px;border-radius:10px;
+  background:#0e132a;border:2px solid var(--red)
+}
+.cells{display:grid;grid-template-columns:repeat(5,48px);gap:8px}
+.cell{
+  width:48px;height:48px;border-radius:50%;
+  background:#1a1f3c;font-size:26px;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:.3s
+}
+.apple{background:var(--green)}
+.controls{
+  margin:14px;display:flex;
+  justify-content:center;gap:10px
+}
+.controls button{
+  padding:8px 14px;font-size:14px;
+  max-width:120px
+}
+a{color:#ff004c;font-weight:bold;text-decoration:none}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="login-box">
+    <h3>🔐 تسجيل الدخول</h3>
+    <input id="uid" placeholder="ادخل ID">
+    <input id="pwd" type="password" placeholder="كلمة المرور">
+    <button onclick="login()">CONNECT</button>
+    <div id="msg" class="status"></div>
+
+    <div class="progress-container" id="progressBox">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div style="margin-top:12px;font-size:14px">
+      🔒 للحصول على كلمة المرور<br>
+      <a href="https://t.me/Wenfor" target="_blank">@Wenfor</a>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel">
+  <div class="login-box">
+    <h3>👑 لوحة الأدمن</h3>
+
+    <input id="newPass" placeholder="كلمة مرور جديدة">
+    <button onclick="setPassword()">💾 حفظ كلمة المرور</button>
+
+    <button onclick="lockGame()">🔒 قفل اللعبة</button>
+    <button onclick="unlockGame()">🔓 فتح اللعبة</button>
+
+    <button onclick="closeAdmin()">❌ خروج</button>
+    <div id="adminMsg" class="status"></div>
+  </div>
+</div>
+
+<header>
+  <div>🍎 Apple Game</div>
+  <div>🆔 ID: <b id="userId">---</b></div>
+</header>
+
+<div class="container">
+  <div class="rows" id="rows"></div>
+</div>
+
+<div class="controls">
+  <button onclick="showApple()">SHOW APPLE</button>
+  <button onclick="newGame()">NEW GAME</button>
+</div>
+
+<script>
+// ================== حماية DevTools ==================
+setInterval(()=>{
+  const w = window.outerWidth - window.innerWidth;
+  const h = window.outerHeight - window.innerHeight;
+  if(w > 160 || h > 160){
+    document.body.innerHTML =
+      "<h2 style='color:red;margin-top:40%'>🚫 غير مسموح باستخدام أدوات المطور</h2>";
+  }
+},1000);
+
+// ================== إعدادات ==================
+let REAL_PASSWORD = localStorage.getItem("game_pass") || "3355";
+let GAME_LOCKED = localStorage.getItem("locked")==="1";
+const ADMIN_SECRET = "WenforAdmin";
+
+const rowsCount=10, cols=5;
+const mults=["x349","x69","x27","x11","x6","x4","x2","x1.9","x1.5","x1.2"];
+const rowsDiv=document.getElementById("rows");
+const loginDiv=document.getElementById("login");
+const adminPanel=document.getElementById("adminPanel");
+const userIdEl=document.getElementById("userId");
+const msg=document.getElementById("msg");
+const adminMsg=document.getElementById("adminMsg");
+const progressBox=document.getElementById("progressBox");
+const progressBar=document.getElementById("progressBar");
+
+let cells=[],shown=false;
+
+// ================== تجهيز اللعبة ==================
+function setup(){
+  rowsDiv.innerHTML="";cells=[];
+  for(let r=0;r<rowsCount;r++){
+    const row=document.createElement("div");
+    row.className="row";
+    const m=document.createElement("div");
+    m.className="mult"; m.textContent=mults[r];
+    const cw=document.createElement("div");
+    cw.className="cells";
+    for(let c=0;c<cols;c++){
+      const cell=document.createElement("div");
+      cell.className="cell";
+      cw.appendChild(cell);cells.push(cell);
+    }
+    row.append(m,cw);rowsDiv.appendChild(row);
+  }
+}
+setup();
+
+// ================== تسجيل الدخول ==================
+function login(){
+  const uid=document.getElementById("uid").value.trim();
+  const pwd=document.getElementById("pwd").value.trim();
+
+  if(uid==="admin" && pwd===ADMIN_SECRET){
+    loginDiv.style.display="none";
+    adminPanel.style.display="flex";
+    return;
+  }
+
+  if(GAME_LOCKED){
+    msg.textContent="🔒 اللعبة مقفولة";
+    return;
+  }
+
+  if(pwd!==REAL_PASSWORD){
+    msg.textContent="❌ كلمة المرور خطأ";
+    return;
+  }
+
+  msg.textContent="⏳ جاري التحميل...";
+  progressBox.style.display="block";
+  let p=0;
+  const loader=setInterval(()=>{
+    p+=2;
+    progressBar.style.width=p+"%";
+    if(p>=100){
+      clearInterval(loader);
+      loginDiv.style.display="none";
+      userIdEl.textContent=uid;
+    }
+  },100);
+}
+
+// ================== اللعبة ==================
+function showApple(){
+  if(shown)return;
+  let r=0;
+  const int=setInterval(()=>{
+    if(r>=rowsCount){clearInterval(int);shown=true;return;}
+    const pos=Math.floor(Math.random()*cols);
+    for(let c=0;c<cols;c++){
+      const cell=cells[r*cols+c];
+      cell.style.opacity=1;
+      if(c===pos){
+        cell.textContent="🍎";
+        cell.className="cell apple";
+      }
+    }
+    r++;
+  },300);
+}
+
+function newGame(){
+  cells.forEach(c=>{
+    c.textContent="";c.className="cell";c.style.opacity=0;
+  });
+  shown=false;
+}
+
+// ================== لوحة الأدمن ==================
+function setPassword(){
+  const v=document.getElementById("newPass").value;
+  if(!v)return;
+  REAL_PASSWORD=v;
+  localStorage.setItem("game_pass",v);
+  adminMsg.textContent="✅ تم تغيير كلمة المرور";
+}
+
+function lockGame(){
+  localStorage.setItem("locked","1");
+  GAME_LOCKED=true;
+  adminMsg.textContent="🔒 تم قفل اللعبة";
+}
+
+function unlockGame(){
+  localStorage.setItem("locked","0");
+  GAME_LOCKED=false;
+  adminMsg.textContent="🔓 تم فتح اللعبة";
+}
+
+function closeAdmin(){
+  adminPanel.style.display="none";
+  loginDiv.style.display="flex";
+}
+</script>
+
+</body>
+</html>
